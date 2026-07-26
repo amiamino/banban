@@ -1,0 +1,1173 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Panel Proteksi Radiasi — Simulasi Interaktif</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Space+Grotesk:wght@400;500;600;700&family=IBM+Plex+Sans:wght@400;500;600&family=IBM+Plex+Mono:wght@400;500;600&display=swap" rel="stylesheet">
+<script src="https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.1/chart.umd.min.js"></script>
+<style>
+  :root{
+    --bg:#0a0d10;
+    --panel:#12171c;
+    --panel2:#1a2229;
+    --border:#28323a;
+    --border-soft:#1e262d;
+    --amber:#f2b705;
+    --amber-soft:#8a680c;
+    --teal:#4fd1c5;
+    --teal-dim:#245e58;
+    --red:#ff5d5d;
+    --green:#5ee694;
+    --text:#e8ecef;
+    --muted:#8b98a3;
+    --muted2:#5c6873;
+    --mono:'IBM Plex Mono', monospace;
+    --display:'Space Grotesk', sans-serif;
+    --body:'IBM Plex Sans', sans-serif;
+  }
+  *{box-sizing:border-box;}
+  html,body{margin:0;padding:0;}
+  body{
+    background:
+      radial-gradient(ellipse 900px 500px at 15% -5%, #14202233 0%, transparent 60%),
+      radial-gradient(ellipse 700px 400px at 100% 10%, #2a1a0022 0%, transparent 55%),
+      var(--bg);
+    color:var(--text);
+    font-family:var(--body);
+    line-height:1.55;
+    min-height:100vh;
+    padding-bottom:60px;
+  }
+  ::selection{background:var(--amber); color:#101010;}
+  a{color:var(--teal);}
+
+  /* ---------- scanline / texture accents ---------- */
+  .hairline{ border-top:1px solid var(--border); }
+
+  /* ---------- top bar ---------- */
+  header.topbar{
+    position:sticky; top:0; z-index:50;
+    background:rgba(10,13,16,0.88);
+    backdrop-filter:blur(8px);
+    border-bottom:1px solid var(--border);
+    padding:12px 20px;
+    display:flex; align-items:center; justify-content:space-between; gap:16px;
+    flex-wrap:wrap;
+  }
+  .brand{ display:flex; align-items:center; gap:12px; }
+  .brand .mark{
+    width:38px; height:38px; border-radius:8px;
+    background:conic-gradient(from 90deg, var(--amber) 0deg 120deg, var(--panel2) 120deg 240deg, var(--amber) 240deg 360deg);
+    display:flex; align-items:center; justify-content:center;
+    position:relative; flex-shrink:0;
+    box-shadow: inset 0 0 0 1px #00000055, 0 0 18px -4px var(--amber-soft);
+  }
+  .brand .mark::before{
+    content:""; position:absolute; inset:8px; background:var(--bg); border-radius:50%;
+  }
+  .brand .mark::after{
+    content:""; position:absolute; width:6px; height:6px; background:var(--amber); border-radius:50%;
+  }
+  .brand h1{
+    font-family:var(--display); font-size:16px; font-weight:600; margin:0;
+    letter-spacing:0.2px;
+  }
+  .brand .sub{ font-size:11.5px; color:var(--muted); font-family:var(--mono); letter-spacing:0.3px; }
+
+  /* dosimeter widget */
+  .dosimeter{
+    display:flex; align-items:stretch; gap:0;
+    background:var(--panel); border:1px solid var(--border); border-radius:10px;
+    overflow:hidden; font-family:var(--mono);
+  }
+  .dosimeter .seg{
+    padding:6px 14px; display:flex; flex-direction:column; justify-content:center; min-width:92px;
+    border-right:1px solid var(--border-soft);
+  }
+  .dosimeter .seg:last-child{border-right:none;}
+  .dosimeter .seg .lab{ font-size:9.5px; color:var(--muted2); text-transform:uppercase; letter-spacing:0.8px; }
+  .dosimeter .seg .val{ font-size:15px; font-weight:600; color:var(--teal); }
+  .dosimeter .seg .val.warn{ color:var(--amber); }
+  .dosimeter .seg .val.danger{ color:var(--red); }
+  .dosimeter button{
+    background:var(--panel2); border:none; color:var(--muted); font-family:var(--mono);
+    font-size:11px; padding:0 12px; cursor:pointer; border-left:1px solid var(--border-soft);
+  }
+  .dosimeter button:hover{ color:var(--text); background:#212a31; }
+  .pulse-dot{
+    width:7px; height:7px; border-radius:50%; background:var(--teal); display:inline-block; margin-right:6px;
+    box-shadow:0 0 0 0 rgba(79,209,197,0.6); animation:pulse 1.4s infinite;
+  }
+  @keyframes pulse{
+    0%{box-shadow:0 0 0 0 rgba(79,209,197,0.55);}
+    70%{box-shadow:0 0 0 8px rgba(79,209,197,0);}
+    100%{box-shadow:0 0 0 0 rgba(79,209,197,0);}
+  }
+
+  /* ---------- hero ---------- */
+  .hero{
+    max-width:1180px; margin:0 auto; padding:46px 24px 20px;
+  }
+  .eyebrow{
+    font-family:var(--mono); font-size:11.5px; color:var(--amber); letter-spacing:1.6px; text-transform:uppercase;
+    display:flex; align-items:center; gap:8px; margin-bottom:14px;
+  }
+  .eyebrow::before{ content:"◆"; font-size:9px; }
+  .hero h2{
+    font-family:var(--display); font-size:clamp(28px,4vw,44px); font-weight:700; margin:0 0 14px; line-height:1.12;
+    max-width:820px;
+  }
+  .hero h2 em{ font-style:normal; color:var(--amber); }
+  .hero p.lead{
+    max-width:680px; color:var(--muted); font-size:15px; margin:0 0 22px;
+  }
+  .hero .tags{ display:flex; gap:8px; flex-wrap:wrap; }
+  .hero .tags span{
+    font-family:var(--mono); font-size:11px; color:var(--muted); border:1px solid var(--border);
+    padding:4px 10px; border-radius:20px; background:var(--panel);
+  }
+
+  /* ---------- tab nav ---------- */
+  nav.tabs{
+    max-width:1180px; margin:26px auto 0; padding:0 24px;
+    display:flex; gap:8px; flex-wrap:wrap;
+  }
+  nav.tabs button{
+    font-family:var(--mono); font-size:12.5px; color:var(--muted);
+    background:var(--panel); border:1px solid var(--border); border-radius:8px;
+    padding:9px 14px; cursor:pointer; display:flex; align-items:center; gap:8px;
+    transition:all .15s ease;
+  }
+  nav.tabs button .n{ color:var(--muted2); font-weight:600; }
+  nav.tabs button:hover{ border-color:var(--teal-dim); color:var(--text); }
+  nav.tabs button.active{
+    background:linear-gradient(180deg, #22292f, var(--panel2)); border-color:var(--amber);
+    color:var(--text); box-shadow:0 0 0 1px var(--amber-soft) inset;
+  }
+  nav.tabs button.active .n{ color:var(--amber); }
+
+  main{ max-width:1180px; margin:0 auto; padding:24px; }
+  section.tab{ display:none; animation:fade .25s ease; }
+  section.tab.active{ display:block; }
+  @keyframes fade{ from{opacity:0; transform:translateY(4px);} to{opacity:1; transform:translateY(0);} }
+
+  .grid{ display:grid; grid-template-columns:1.1fr 0.9fr; gap:20px; }
+  @media (max-width:920px){ .grid{ grid-template-columns:1fr; } }
+
+  .panel{
+    background:var(--panel); border:1px solid var(--border); border-radius:14px; padding:22px;
+  }
+  .panel h3{
+    font-family:var(--display); font-size:17px; margin:0 0 4px; display:flex; align-items:center; gap:8px;
+  }
+  .panel h3 .idx{ font-family:var(--mono); color:var(--amber); font-size:13px; }
+  .panel .desc{ color:var(--muted); font-size:13.5px; margin:0 0 18px; }
+  .panel + .panel{ margin-top:20px; }
+
+  label.ctrl{ display:block; margin-bottom:16px; }
+  label.ctrl .top-row{ display:flex; justify-content:space-between; align-items:baseline; margin-bottom:6px; }
+  label.ctrl .name{ font-size:12.5px; color:var(--muted); font-family:var(--mono); }
+  label.ctrl .readout{ font-family:var(--mono); font-size:13px; color:var(--teal); font-weight:600; }
+  input[type=range]{
+    -webkit-appearance:none; width:100%; height:4px; border-radius:2px; background:var(--border-soft); outline:none;
+  }
+  input[type=range]::-webkit-slider-thumb{
+    -webkit-appearance:none; width:16px; height:16px; border-radius:50%; background:var(--amber); cursor:pointer;
+    box-shadow:0 0 0 3px #0a0d10, 0 0 0 4px var(--amber-soft);
+  }
+  input[type=range]::-moz-range-thumb{
+    width:16px; height:16px; border-radius:50%; background:var(--amber); cursor:pointer; border:none;
+    box-shadow:0 0 0 3px #0a0d10, 0 0 0 4px var(--amber-soft);
+  }
+  select, input[type=text]{
+    width:100%; background:var(--panel2); border:1px solid var(--border); color:var(--text);
+    padding:9px 10px; border-radius:8px; font-family:var(--body); font-size:13.5px;
+  }
+  .seg-btns{ display:flex; gap:6px; flex-wrap:wrap; }
+  .seg-btns button{
+    flex:1; min-width:110px; font-family:var(--mono); font-size:12px; color:var(--muted);
+    background:var(--panel2); border:1px solid var(--border); border-radius:8px; padding:8px 10px; cursor:pointer;
+  }
+  .seg-btns button.active{ background:#22303350; border-color:var(--teal); color:var(--teal); }
+
+  .readout-box{
+    background:#0d1115; border:1px solid var(--border); border-radius:10px; padding:16px;
+    font-family:var(--mono); display:flex; flex-wrap:wrap; gap:22px; margin-top:6px;
+  }
+  .readout-box .item .l{ font-size:10.5px; color:var(--muted2); text-transform:uppercase; letter-spacing:0.7px; }
+  .readout-box .item .v{ font-size:20px; font-weight:600; color:var(--teal); }
+  .readout-box .item .v.amber{ color:var(--amber); }
+  .readout-box .item .v.red{ color:var(--red); }
+  .readout-box .item .v.green{ color:var(--green); }
+  .readout-box .item .u{ font-size:11px; color:var(--muted); }
+
+  .note{
+    font-size:12.5px; color:var(--muted); background:#161c19; border:1px solid #253027; border-left:3px solid var(--teal);
+    padding:10px 12px; border-radius:6px; margin-top:14px;
+  }
+  .note.warn{ background:#1e1a12; border-color:#3a2f16; border-left-color:var(--amber); }
+
+  canvas{ max-width:100%; }
+  .canvas-wrap{ background:#0d1115; border:1px solid var(--border); border-radius:10px; padding:10px; }
+
+  table{ width:100%; border-collapse:collapse; font-size:13px; }
+  table th, table td{ padding:8px 10px; border-bottom:1px solid var(--border-soft); text-align:left; }
+  table th{ color:var(--muted); font-weight:500; font-family:var(--mono); font-size:11.5px; text-transform:uppercase; }
+  table td{ font-family:var(--mono); }
+
+  .bar-limit{ position:relative; height:26px; background:var(--panel2); border-radius:6px; overflow:hidden; margin-top:10px; border:1px solid var(--border);}
+  .bar-limit .fill{ height:100%; background:linear-gradient(90deg, var(--teal), var(--amber)); transition:width .2s ease; }
+  .bar-limit .fill.over{ background:linear-gradient(90deg, var(--amber), var(--red)); }
+  .bar-limit .mark{ position:absolute; top:0; bottom:0; width:2px; background:var(--muted2); }
+  .bar-limit .mark span{ position:absolute; top:-18px; font-size:9.5px; color:var(--muted2); transform:translateX(-50%); white-space:nowrap; font-family:var(--mono);}
+
+  /* SVG room diagram */
+  .room-diagram{ width:100%; }
+  .room-label{ font-family:var(--mono); font-size:9.5px; fill:var(--muted); }
+  .badge{
+    display:inline-flex; align-items:center; gap:6px; font-family:var(--mono); font-size:11px;
+    padding:4px 9px; border-radius:20px; border:1px solid var(--border); color:var(--muted);
+  }
+  .badge.on{ border-color:var(--teal); color:var(--teal); }
+
+  /* env monitoring */
+  .stations{ display:grid; grid-template-columns:repeat(auto-fit,minmax(150px,1fr)); gap:12px; margin-bottom:16px; }
+  .station-card{
+    background:#0d1115; border:1px solid var(--border); border-radius:10px; padding:14px; position:relative; overflow:hidden;
+  }
+  .station-card.alarm{ border-color:var(--red); box-shadow:0 0 0 1px var(--red) inset; }
+  .station-card .name{ font-family:var(--mono); font-size:11px; color:var(--muted); margin-bottom:6px; }
+  .station-card .rate{ font-family:var(--mono); font-size:22px; font-weight:600; color:var(--teal); }
+  .station-card.alarm .rate{ color:var(--red); }
+  .station-card .status{ font-size:10.5px; font-family:var(--mono); margin-top:4px; color:var(--green); }
+  .station-card.alarm .status{ color:var(--red); }
+  .event-log{ font-family:var(--mono); font-size:11.5px; max-height:150px; overflow-y:auto; }
+  .event-log div{ padding:5px 0; border-bottom:1px solid var(--border-soft); color:var(--muted); }
+  .event-log div.alarm-line{ color:var(--red); }
+
+  /* quiz */
+  .q-block{ margin-bottom:22px; padding-bottom:20px; border-bottom:1px solid var(--border-soft); }
+  .q-block:last-child{ border-bottom:none; }
+  .q-block .qtext{ font-size:14.5px; margin-bottom:12px; font-weight:500; }
+  .opt{
+    display:block; width:100%; text-align:left; background:var(--panel2); border:1px solid var(--border);
+    color:var(--text); padding:10px 12px; border-radius:8px; margin-bottom:8px; cursor:pointer; font-size:13.5px;
+  }
+  .opt:hover{ border-color:var(--teal-dim); }
+  .opt.correct{ border-color:var(--green); background:#132018; }
+  .opt.wrong{ border-color:var(--red); background:#221414; }
+  .opt.disabled{ pointer-events:none; opacity:0.85; }
+  .explain{ font-size:12.5px; color:var(--muted); margin-top:6px; padding:8px 10px; background:#0d1115; border-radius:6px; display:none; }
+  .explain.show{ display:block; }
+  .score-box{
+    text-align:center; padding:20px; background:var(--panel2); border-radius:10px; border:1px solid var(--border);
+  }
+  .score-box .big{ font-family:var(--display); font-size:38px; color:var(--amber); }
+  .btn-primary{
+    background:var(--amber); color:#181206; border:none; font-family:var(--mono); font-weight:600;
+    padding:10px 18px; border-radius:8px; cursor:pointer; font-size:13px;
+  }
+  .btn-primary:hover{ filter:brightness(1.08); }
+  .btn-ghost{
+    background:transparent; color:var(--muted); border:1px solid var(--border); font-family:var(--mono);
+    padding:9px 16px; border-radius:8px; cursor:pointer; font-size:12.5px;
+  }
+
+  footer{ text-align:center; color:var(--muted2); font-size:11.5px; font-family:var(--mono); padding:30px 20px 10px; }
+
+  ul.tight{ padding-left:18px; margin:8px 0; font-size:13.5px; color:var(--muted); }
+  ul.tight li{ margin-bottom:5px; }
+  ul.tight b{ color:var(--text); }
+
+  .two-col{ display:grid; grid-template-columns:1fr 1fr; gap:16px; }
+  @media (max-width:640px){ .two-col{ grid-template-columns:1fr; } }
+</style>
+</head>
+<body>
+
+<header class="topbar">
+  <div class="brand">
+    <div class="mark"></div>
+    <div>
+      <h1>Panel Proteksi Radiasi</h1>
+      <div class="sub">simulasi interaktif · fisika radiasi</div>
+    </div>
+  </div>
+  <div class="dosimeter" title="Dosimeter saku sesi — akumulasi dosis simulasi selama kamu menjelajah panel ini">
+    <div class="seg">
+      <div class="lab"><span class="pulse-dot"></span>Dosis Sesi</div>
+      <div class="val" id="sessionDoseVal">0.000 µSv</div>
+    </div>
+    <div class="seg">
+      <div class="lab">Waktu</div>
+      <div class="val" id="sessionTimeVal" style="color:var(--text)">00:00</div>
+    </div>
+    <button id="muteBtn" title="Bunyi klik Geiger">🔊 Klik</button>
+    <button id="resetDoseBtn" title="Reset dosimeter">↺ Reset</button>
+  </div>
+</header>
+
+<div class="hero">
+  <div class="eyebrow">Fisika Radiasi — Bab Proteksi Radiasi</div>
+  <h2>Belajar proteksi radiasi lewat <em>panel instrumen</em> yang bisa kamu utak-atik.</h2>
+  <p class="lead">
+    Enam modul interaktif — dari hukum kuadrat terbalik, atenuasi perisai, kalkulator ALARA, hingga aplikasi
+    di ruang radiologi rumah sakit dan jaringan monitoring radiasi lingkungan. Setiap slider yang kamu geser
+    ikut menambah angka di dosimeter saku pojok kanan atas — rasakan sendiri kenapa <b>waktu</b>, <b>jarak</b>,
+    dan <b>perisai</b> adalah tiga kendali utama proteksi radiasi.
+  </p>
+  <div class="tags">
+    <span>Semester 6 · Fisika / Fisika Medis</span>
+    <span>ALARA</span>
+    <span>Dosimetri</span>
+    <span>Radiologi RS</span>
+    <span>Monitoring Lingkungan</span>
+  </div>
+</div>
+
+<nav class="tabs" id="tabNav">
+  <button data-tab="konsep" class="active"><span class="n">01</span> Konsep Dasar</button>
+  <button data-tab="invers"><span class="n">02</span> Hukum Kuadrat Terbalik</button>
+  <button data-tab="atenuasi"><span class="n">03</span> Atenuasi &amp; Perisai</button>
+  <button data-tab="alara"><span class="n">04</span> Kalkulator ALARA</button>
+  <button data-tab="rs"><span class="n">05</span> Ruang Radiologi RS</button>
+  <button data-tab="lingkungan"><span class="n">06</span> Monitoring Lingkungan</button>
+  <button data-tab="kuis"><span class="n">07</span> Uji Pemahaman</button>
+</nav>
+
+<main>
+
+  <!-- ============ 01 KONSEP DASAR ============ -->
+  <section class="tab active" id="tab-konsep">
+    <div class="grid">
+      <div class="panel">
+        <h3><span class="idx">01</span> Besaran &amp; Satuan Dosimetri</h3>
+        <p class="desc">Empat besaran yang selalu muncul dalam perhitungan proteksi radiasi. Pahami urutan turunannya sebelum masuk ke simulasi.</p>
+        <table>
+          <tr><th>Besaran</th><th>Simbol</th><th>Satuan SI</th><th>Makna singkat</th></tr>
+          <tr><td>Paparan (Exposure)</td><td>X</td><td>C/kg</td><td>Ionisasi di udara oleh foton</td></tr>
+          <tr><td>Dosis Serap</td><td>D</td><td>Gray (Gy) = J/kg</td><td>Energi terserap per satuan massa jaringan</td></tr>
+          <tr><td>Dosis Ekivalen</td><td>H<sub>T</sub></td><td>Sievert (Sv)</td><td>D × faktor bobot radiasi (w<sub>R</sub>)</td></tr>
+          <tr><td>Dosis Efektif</td><td>E</td><td>Sievert (Sv)</td><td>ΣH<sub>T</sub> × faktor bobot jaringan (w<sub>T</sub>)</td></tr>
+        </table>
+        <div class="note">Untuk foton (sinar-X, sinar-γ) dan elektron, w<sub>R</sub> = 1, sehingga secara numerik 1 Gy ≈ 1 Sv — inilah kenapa banyak simulasi di panel ini menyederhanakan dosis dalam satuan Sv/mSv/µSv saja.</div>
+      </div>
+      <div class="panel">
+        <h3><span class="idx">02</span> Tiga Prinsip Proteksi Radiasi</h3>
+        <ul class="tight">
+          <li><b>Justifikasi</b> — manfaat paparan radiasi harus lebih besar dari risikonya sebelum dilakukan.</li>
+          <li><b>Limitasi</b> — dosis tidak boleh melebihi Nilai Batas Dosis (NBD) yang ditetapkan regulator.</li>
+          <li><b>Optimisasi (ALARA)</b> — <i>As Low As Reasonably Achievable</i>: dosis ditekan serendah mungkin secara wajar, memakai tiga pengendali: <b>waktu, jarak, perisai</b>.</li>
+        </ul>
+        <div class="readout-box" style="margin-top:14px;">
+          <div class="item"><div class="l">NBD Pekerja Radiasi</div><div class="v amber">20</div><div class="u">mSv / tahun (rerata 5 th)</div></div>
+          <div class="item"><div class="l">NBD Masyarakat Umum</div><div class="v">1</div><div class="u">mSv / tahun</div></div>
+          <div class="item"><div class="l">Radiasi Latar Alami</div><div class="v green">~2.4</div><div class="u">mSv / tahun (dunia, UNSCEAR)</div></div>
+        </div>
+        <div class="note warn">Nilai NBD mengacu pada rekomendasi ICRP dan diadopsi regulator seperti BAPETEN di Indonesia. Selalu cek peraturan terbaru yang berlaku untuk kepentingan formal.</div>
+      </div>
+    </div>
+  </section>
+
+  <!-- ============ 02 INVERSE SQUARE ============ -->
+  <section class="tab" id="tab-invers">
+    <div class="grid">
+      <div class="panel">
+        <h3><span class="idx">02</span> Hukum Kuadrat Terbalik</h3>
+        <p class="desc">Untuk sumber titik, laju dosis berkurang dengan kuadrat jarak: <b>I₂ = I₁ × (d₁/d₂)²</b>. Geser slider untuk melihat efeknya secara langsung.</p>
+
+        <label class="ctrl">
+          <div class="top-row"><span class="name">Laju dosis referensi @ 1 m (I₁)</span><span class="readout" id="invI1Read">5.0 mSv/jam</span></div>
+          <input type="range" id="invI1" min="0.1" max="50" step="0.1" value="5">
+        </label>
+        <label class="ctrl">
+          <div class="top-row"><span class="name">Jarak detektor (d₂)</span><span class="readout" id="invDRead">2.0 m</span></div>
+          <input type="range" id="invD" min="0.3" max="20" step="0.1" value="2">
+        </label>
+
+        <div class="readout-box">
+          <div class="item"><div class="l">Laju Dosis di d₂</div><div class="v" id="invResultRate">1.250</div><div class="u">mSv/jam</div></div>
+          <div class="item"><div class="l">Faktor Reduksi</div><div class="v amber" id="invFactor">4.0×</div><div class="u">terhadap 1 m</div></div>
+        </div>
+        <div class="note">Menggandakan jarak menurunkan laju dosis menjadi ¼-nya — bukan ½. Ini alasan mengapa mundur beberapa langkah dari sumber jauh lebih efektif daripada yang terasa intuitif.</div>
+      </div>
+
+      <div class="panel">
+        <h3><span class="idx">·</span> Visualisasi Medan Radiasi</h3>
+        <div class="canvas-wrap"><canvas id="invCanvas" width="480" height="230"></canvas></div>
+        <div style="margin-top:16px;">
+          <div class="canvas-wrap"><canvas id="invChart" height="180"></canvas></div>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- ============ 03 ATENUASI ============ -->
+  <section class="tab" id="tab-atenuasi">
+    <div class="grid">
+      <div class="panel">
+        <h3><span class="idx">03</span> Atenuasi &amp; Nilai Paro (HVL)</h3>
+        <p class="desc">Perisai melemahkan radiasi secara eksponensial: <b>I = I₀ × (½)^(x / HVL)</b>. Nilai HVL bergantung pada energi radiasi dan jenis material — pilih skenario klinis di bawah.</p>
+
+        <label class="ctrl">
+          <div class="top-row"><span class="name">Skenario / sumber radiasi</span></div>
+          <select id="attScenario">
+            <option value="xray">Sinar-X Diagnostik (≈100 kVp)</option>
+            <option value="tc99m">Kedokteran Nuklir — Tc-99m (140 keV)</option>
+            <option value="i131">Kedokteran Nuklir — I-131 (364 keV)</option>
+            <option value="co60">Teleterapi — Co-60 (1,25 MeV)</option>
+          </select>
+        </label>
+        <label class="ctrl">
+          <div class="top-row"><span class="name">Material perisai</span></div>
+          <div class="seg-btns" id="attMaterialBtns">
+            <button data-mat="Pb" class="active">Timbal (Pb)</button>
+            <button data-mat="Beton">Beton</button>
+            <button data-mat="Gipsum">Papan Gipsum</button>
+          </div>
+        </label>
+        <label class="ctrl">
+          <div class="top-row"><span class="name">Tebal perisai (x)</span><span class="readout" id="attXRead">2.0 mm</span></div>
+          <input type="range" id="attX" min="0" max="50" step="0.1" value="2">
+        </label>
+
+        <div class="readout-box">
+          <div class="item"><div class="l">HVL material ini</div><div class="v" id="attHVLShow">0.27</div><div class="u" id="attUnitShow">mm</div></div>
+          <div class="item"><div class="l">Fraksi diteruskan</div><div class="v amber" id="attFrac">50%</div></div>
+          <div class="item"><div class="l">TVL (10×) ≈ 3,32×HVL</div><div class="v" id="attTVLShow">0.90</div><div class="u" id="attUnitShow2">mm</div></div>
+        </div>
+        <div class="note warn">Nilai HVL pada tabel bersifat <b>ilustratif untuk pembelajaran</b> (mendekati literatur fisika radiologi umum), bukan nilai rujukan desain perisai resmi. Untuk desain nyata, gunakan data NCRP/laporan proteksi radiasi terkini.</div>
+      </div>
+
+      <div class="panel">
+        <h3><span class="idx">·</span> Kurva Peluruhan Eksponensial</h3>
+        <div class="canvas-wrap"><canvas id="attChart" height="230"></canvas></div>
+        <table style="margin-top:16px;">
+          <tr><th>Material</th><th>HVL</th><th>2×HVL</th><th>TVL</th></tr>
+          <tbody id="attTableBody"></tbody>
+        </table>
+      </div>
+    </div>
+  </section>
+
+  <!-- ============ 04 ALARA CALCULATOR ============ -->
+  <section class="tab" id="tab-alara">
+    <div class="grid">
+      <div class="panel">
+        <h3><span class="idx">04</span> Kalkulator Waktu–Jarak–Perisai</h3>
+        <p class="desc">Gabungkan tiga pengendali ALARA sekaligus dan lihat dosis total yang diterima, dibandingkan dengan Nilai Batas Dosis tahunan.</p>
+
+        <label class="ctrl">
+          <div class="top-row"><span class="name">Laju dosis sumber @ 1 m</span><span class="readout" id="alaI1Read">2.0 mSv/jam</span></div>
+          <input type="range" id="alaI1" min="0.05" max="30" step="0.05" value="2">
+        </label>
+        <label class="ctrl">
+          <div class="top-row"><span class="name">Jarak kerja</span><span class="readout" id="alaDRead">1.5 m</span></div>
+          <input type="range" id="alaD" min="0.3" max="10" step="0.1" value="1.5">
+        </label>
+        <label class="ctrl">
+          <div class="top-row"><span class="name">Perisai Pb (tebal)</span><span class="readout" id="alaShieldRead">2.0 mm</span></div>
+          <input type="range" id="alaShield" min="0" max="30" step="0.1" value="2">
+        </label>
+        <label class="ctrl">
+          <div class="top-row"><span class="name">Durasi paparan</span><span class="readout" id="alaTRead">15 menit</span></div>
+          <input type="range" id="alaT" min="1" max="240" step="1" value="15">
+        </label>
+        <label class="ctrl">
+          <div class="top-row"><span class="name">Frekuensi per tahun (paparan berulang)</span><span class="readout" id="alaFreqRead">50 kali/tahun</span></div>
+          <input type="range" id="alaFreq" min="1" max="300" step="1" value="50">
+        </label>
+      </div>
+
+      <div class="panel">
+        <h3><span class="idx">·</span> Hasil Perhitungan</h3>
+        <div class="readout-box">
+          <div class="item"><div class="l">Laju dosis di titik kerja</div><div class="v" id="alaRateOut">0.000</div><div class="u">mSv/jam</div></div>
+          <div class="item"><div class="l">Dosis per paparan</div><div class="v amber" id="alaDoseOut">0.000</div><div class="u">mSv</div></div>
+          <div class="item"><div class="l">Estimasi dosis / tahun</div><div class="v" id="alaAnnualOut">0.000</div><div class="u">mSv</div></div>
+        </div>
+
+        <div style="margin-top:18px;">
+          <div class="name" style="font-family:var(--mono); font-size:12px; color:var(--muted);">Estimasi tahunan vs Nilai Batas Dosis Pekerja Radiasi (20 mSv)</div>
+          <div class="bar-limit">
+            <div class="fill" id="alaBarFill" style="width:5%"></div>
+            <div class="mark" style="left:100%"><span>20 mSv (NBD Pekerja)</span></div>
+            <div class="mark" style="left:5%; background:var(--muted2)"><span>1 mSv (NBD Publik)</span></div>
+          </div>
+        </div>
+        <div class="note" id="alaVerdict">Aman jauh di bawah kedua batas dosis.</div>
+        <div class="note warn">Kalkulator ini adalah penyederhanaan pedagogis (asumsi sumber titik, geometri sederhana). Perhitungan proteksi radiasi sesungguhnya turut memakai faktor guna (U), faktor okupansi (T), dan beban kerja (W) sesuai laporan NCRP 147/151.</div>
+      </div>
+    </div>
+  </section>
+
+  <!-- ============ 05 RUMAH SAKIT ============ -->
+  <section class="tab" id="tab-rs">
+    <div class="grid">
+      <div class="panel">
+        <h3><span class="idx">05</span> Denah Ruang Radiologi</h3>
+        <p class="desc">Klik salah satu titik untuk melihat estimasi laju dosis di posisi tersebut, relatif terhadap sumber sinar-X/gamma di tengah ruangan.</p>
+        <div class="canvas-wrap">
+          <svg class="room-diagram" viewBox="0 0 480 300" id="roomSVG">
+            <rect x="10" y="10" width="460" height="220" fill="none" stroke="#28323a" stroke-width="2" rx="6"/>
+            <!-- leaded wall -->
+            <rect x="330" y="10" width="14" height="220" fill="#3a4048"/>
+            <rect x="336" y="90" width="10" height="50" fill="#4fd1c5" opacity="0.5"/>
+            <text x="352" y="30" class="room-label">dinding Pb-eq</text>
+            <text x="352" y="150" class="room-label">jendela kaca-Pb</text>
+            <!-- source -->
+            <circle cx="150" cy="120" r="10" fill="#f2b705"/>
+            <text x="128" y="105" class="room-label">sumber (tabung/γ)</text>
+            <!-- patient point -->
+            <circle id="ptPasien" cx="150" cy="160" r="7" fill="#8b98a3" stroke="#e8ecef" stroke-width="1.5" style="cursor:pointer"/>
+            <text x="120" y="185" class="room-label">meja pasien (0,4 m)</text>
+            <!-- control point behind wall -->
+            <circle id="ptKendali" cx="400" cy="60" r="7" fill="#8b98a3" stroke="#e8ecef" stroke-width="1.5" style="cursor:pointer"/>
+            <text x="378" y="45" class="room-label">titik kendali operator</text>
+            <!-- corridor -->
+            <rect x="10" y="240" width="460" height="50" fill="none" stroke="#1e262d" stroke-width="1"/>
+            <text x="18" y="255" class="room-label">koridor publik</text>
+            <circle id="ptKoridor" cx="220" cy="270" r="7" fill="#8b98a3" stroke="#e8ecef" stroke-width="1.5" style="cursor:pointer"/>
+          </svg>
+        </div>
+        <div class="seg-btns" style="margin-top:14px;">
+          <button data-pos="pasien" class="active">Meja Pasien</button>
+          <button data-pos="kendali">Titik Kendali Operator</button>
+          <button data-pos="koridor">Koridor Publik</button>
+        </div>
+      </div>
+
+      <div class="panel">
+        <h3><span class="idx">·</span> Estimasi Dosis per Posisi</h3>
+        <div id="rsPosDetail" class="readout-box"></div>
+        <label class="ctrl" style="margin-top:16px;">
+          <div class="top-row"><span class="name">Faktor okupansi (T) posisi ini</span><span class="readout" id="rsOccRead">1.0</span></div>
+          <input type="range" id="rsOcc" min="0.05" max="1" step="0.05" value="1">
+        </label>
+        <label class="ctrl">
+          <div class="top-row"><span class="name">Beban kerja harian</span><span class="readout" id="rsWorkRead">30 menit/hari</span></div>
+          <input type="range" id="rsWork" min="1" max="180" step="1" value="30">
+        </label>
+        <div class="readout-box">
+          <div class="item"><div class="l">Estimasi dosis efektif / tahun</div><div class="v amber" id="rsAnnualOut">0.00</div><div class="u">mSv (250 hari kerja)</div></div>
+        </div>
+        <ul class="tight" style="margin-top:16px;">
+          <li><b>Perisai pribadi:</b> apron Pb 0,25–0,5 mm-eq mengurangi paparan hambur ke tubuh operator/asisten yang tak bisa menjauh.</li>
+          <li><b>Dosimeter personal (TLD/OSL/badge saku):</b> dipakai di kerah luar apron untuk memantau dosis kumulatif pekerja radiasi tiap bulan.</li>
+          <li><b>Prinsip ALARA di ruang radiologi:</b> operator berlindung di balik dinding Pb-eq (jarak + perisai), waktu paparan primer diminimalkan lewat kolimasi berkas.</li>
+        </ul>
+      </div>
+    </div>
+  </section>
+
+  <!-- ============ 06 MONITORING LINGKUNGAN ============ -->
+  <section class="tab" id="tab-lingkungan">
+    <div class="panel">
+      <h3><span class="idx">06</span> Jaringan Monitoring Radiasi Lingkungan</h3>
+      <p class="desc">Empat stasiun pemantau di sekeliling fasilitas kedokteran nuklir / gudang limbah radioaktif. Laju dosis berfluktuasi wajar di sekitar radiasi latar. Coba picu simulasi insiden untuk melihat bagaimana sistem alarm merespons.</p>
+      <div class="stations" id="stationGrid"></div>
+      <div style="display:flex; gap:10px; align-items:center; margin-bottom:16px; flex-wrap:wrap;">
+        <button class="btn-primary" id="triggerLeak">⚠ Simulasikan Insiden pada Stasiun 2</button>
+        <span class="badge" id="alarmStatusBadge">Status: Normal</span>
+      </div>
+      <div class="canvas-wrap"><canvas id="envChart" height="180"></canvas></div>
+      <div style="margin-top:16px;">
+        <div class="name" style="font-family:var(--mono); font-size:12px; color:var(--muted); margin-bottom:6px;">Log Peristiwa</div>
+        <div class="event-log" id="eventLog"></div>
+      </div>
+      <div class="note" style="margin-top:14px;">Ambang alarm ilustratif: <b>0,5 µSv/jam</b> (beberapa kali radiasi latar alami ~0,10–0,15 µSv/jam). Monitoring kontinu memungkinkan deteksi dini kebocoran sumber, kegagalan penahan (shielding), atau kontaminasi sebelum dosis terakumulasi berarti bagi pekerja maupun masyarakat sekitar.</div>
+    </div>
+  </section>
+
+  <!-- ============ 07 KUIS ============ -->
+  <section class="tab" id="tab-kuis">
+    <div class="panel">
+      <h3><span class="idx">07</span> Uji Pemahaman</h3>
+      <p class="desc">Enam soal ringkas untuk mengecek pemahamanmu tentang proteksi radiasi. Klik jawaban untuk melihat pembahasannya.</p>
+      <div id="quizContainer"></div>
+      <div class="score-box" id="quizScoreBox" style="display:none;">
+        <div class="lab" style="font-family:var(--mono); color:var(--muted); font-size:12px;">SKOR AKHIR</div>
+        <div class="big" id="quizScoreVal">0 / 6</div>
+        <button class="btn-ghost" id="quizRetry" style="margin-top:10px;">Ulangi Kuis</button>
+      </div>
+    </div>
+  </section>
+
+</main>
+
+<footer>
+  PANEL PROTEKSI RADIASI — dibuat untuk pembelajaran fisika radiasi tingkat sarjana · nilai-nilai numerik bersifat ilustratif/pedagogis
+</footer>
+
+<script>
+/* ================= GLOBAL: session dosimeter + audio ================= */
+let sessionDose = 0; // µSv
+let sessionSeconds = 0;
+let muted = false;
+let currentContextRateUSvH = 0.15; // default background µSv/h
+
+const sessionDoseEl = document.getElementById('sessionDoseVal');
+const sessionTimeEl = document.getElementById('sessionTimeVal');
+
+function fmt(n, d=3){ return Number(n).toFixed(d); }
+
+function refreshDosimeterUI(){
+  sessionDoseEl.textContent = fmt(sessionDose,3) + ' µSv';
+  sessionDoseEl.className = 'val' + (sessionDose>50?' danger': sessionDose>10?' warn':'');
+  const mm = String(Math.floor(sessionSeconds/60)).padStart(2,'0');
+  const ss = String(sessionSeconds%60).padStart(2,'0');
+  sessionTimeEl.textContent = mm+':'+ss;
+}
+
+setInterval(()=>{
+  sessionSeconds++;
+  sessionDose += currentContextRateUSvH/3600; // µSv accumulated this second
+  refreshDosimeterUI();
+  maybeClick();
+}, 1000);
+
+document.getElementById('resetDoseBtn').addEventListener('click', ()=>{
+  sessionDose = 0; sessionSeconds = 0; refreshDosimeterUI();
+});
+
+document.getElementById('muteBtn').addEventListener('click', (e)=>{
+  muted = !muted;
+  e.target.textContent = muted ? '🔇 Klik' : '🔊 Klik';
+});
+
+// simple geiger click via WebAudio
+let audioCtx = null;
+function ensureAudio(){ if(!audioCtx){ try{ audioCtx = new (window.AudioContext||window.webkitAudioContext)(); }catch(e){} } }
+function playClick(){
+  if(muted) return;
+  ensureAudio();
+  if(!audioCtx) return;
+  const bufferSize = 0.02*audioCtx.sampleRate;
+  const buffer = audioCtx.createBuffer(1, bufferSize, audioCtx.sampleRate);
+  const data = buffer.getChannelData(0);
+  for(let i=0;i<bufferSize;i++){ data[i] = (Math.random()*2-1) * (1 - i/bufferSize); }
+  const src = audioCtx.createBufferSource();
+  src.buffer = buffer;
+  const gain = audioCtx.createGain();
+  gain.gain.value = 0.35;
+  src.connect(gain).connect(audioCtx.destination);
+  src.start();
+}
+let lastClickAttempt = 0;
+function maybeClick(){
+  // probability scaled from current context rate (illustrative, not calibrated)
+  const p = Math.min(0.85, Math.max(0.02, currentContextRateUSvH*0.01));
+  if(Math.random() < p) playClick();
+}
+document.body.addEventListener('click', ()=>{ ensureAudio(); }, {once:true});
+
+/* ================= TAB NAV ================= */
+const tabButtons = document.querySelectorAll('nav.tabs button');
+tabButtons.forEach(btn=>{
+  btn.addEventListener('click', ()=>{
+    tabButtons.forEach(b=>b.classList.remove('active'));
+    document.querySelectorAll('section.tab').forEach(s=>s.classList.remove('active'));
+    btn.classList.add('active');
+    document.getElementById('tab-'+btn.dataset.tab).classList.add('active');
+  });
+});
+
+/* ================= 02 INVERSE SQUARE ================= */
+const invI1 = document.getElementById('invI1');
+const invD = document.getElementById('invD');
+const invI1Read = document.getElementById('invI1Read');
+const invDRead = document.getElementById('invDRead');
+const invResultRate = document.getElementById('invResultRate');
+const invFactor = document.getElementById('invFactor');
+const invCanvas = document.getElementById('invCanvas');
+const ictx = invCanvas.getContext('2d');
+
+let invChart;
+function initInvChart(){
+  const ctx = document.getElementById('invChart').getContext('2d');
+  const labels = [];
+  for(let d=0.3; d<=20; d+=0.3) labels.push(d.toFixed(1));
+  invChart = new Chart(ctx, {
+    type:'line',
+    data:{ labels, datasets:[{
+      label:'Laju dosis (mSv/jam)', data:[], borderColor:'#4fd1c5', backgroundColor:'rgba(79,209,197,0.08)',
+      fill:true, tension:0.25, pointRadius:0, borderWidth:2
+    }]},
+    options:{
+      responsive:true,
+      plugins:{ legend:{display:false}, tooltip:{enabled:false} },
+      scales:{
+        x:{ title:{display:true, text:'Jarak (m)', color:'#8b98a3'}, ticks:{color:'#5c6873', maxTicksLimit:8}, grid:{color:'#1e262d'} },
+        y:{ title:{display:true, text:'mSv/jam', color:'#8b98a3'}, ticks:{color:'#5c6873'}, grid:{color:'#1e262d'} }
+      }
+    }
+  });
+}
+initInvChart();
+
+function drawInvCanvas(d, rate){
+  const w = invCanvas.width, h = invCanvas.height;
+  ictx.clearRect(0,0,w,h);
+  ictx.fillStyle = '#0d1115'; ictx.fillRect(0,0,w,h);
+  const srcX = 50, srcY = h/2;
+  const maxD = 20;
+  const usableW = w - 100;
+  const detX = srcX + (d/maxD)*usableW;
+  // rays
+  for(let a=-60;a<=60;a+=15){
+    const rad = a*Math.PI/180;
+    const len = 400;
+    ictx.strokeStyle = 'rgba(242,183,5,0.18)';
+    ictx.lineWidth = 1;
+    ictx.beginPath();
+    ictx.moveTo(srcX,srcY);
+    ictx.lineTo(srcX+len*Math.cos(rad), srcY+len*Math.sin(rad));
+    ictx.stroke();
+  }
+  // source
+  const grad = ictx.createRadialGradient(srcX,srcY,2,srcX,srcY,18);
+  grad.addColorStop(0,'#f2b705'); grad.addColorStop(1,'rgba(242,183,5,0)');
+  ictx.fillStyle = grad; ictx.beginPath(); ictx.arc(srcX,srcY,18,0,7); ictx.fill();
+  ictx.fillStyle = '#f2b705'; ictx.beginPath(); ictx.arc(srcX,srcY,6,0,7); ictx.fill();
+  // detector
+  ictx.strokeStyle = '#4fd1c5'; ictx.lineWidth = 2;
+  ictx.strokeRect(detX-8, srcY-14, 16, 28);
+  ictx.fillStyle = 'rgba(79,209,197,0.15)'; ictx.fillRect(detX-8, srcY-14, 16, 28);
+  // labels
+  ictx.fillStyle = '#8b98a3'; ictx.font = '11px monospace';
+  ictx.fillText('sumber', srcX-14, srcY+34);
+  ictx.fillText(d.toFixed(1)+' m', detX-14, srcY-22);
+  ictx.fillStyle = '#e8ecef';
+  ictx.fillText(rate.toFixed(3)+' mSv/j', detX-24, srcY+42);
+}
+
+function updateInverse(){
+  const I1 = parseFloat(invI1.value);
+  const d = parseFloat(invD.value);
+  invI1Read.textContent = I1.toFixed(1)+' mSv/jam';
+  invDRead.textContent = d.toFixed(1)+' m';
+  const rate = I1 / (d*d);
+  invResultRate.textContent = fmt(rate,3);
+  invFactor.textContent = (d*d).toFixed(1)+'×';
+  drawInvCanvas(d, rate);
+  const curveData = [];
+  for(let dd=0.3; dd<=20; dd+=0.3) curveData.push(I1/(dd*dd));
+  invChart.data.datasets[0].data = curveData;
+  invChart.update('none');
+  if(document.getElementById('tab-invers').classList.contains('active')){
+    currentContextRateUSvH = rate*1000; // mSv/h -> µSv/h
+  }
+}
+invI1.addEventListener('input', updateInverse);
+invD.addEventListener('input', updateInverse);
+updateInverse();
+
+/* ================= 03 ATENUASI ================= */
+const HVL = {
+  xray:  { label:'Sinar-X Diagnostik (≈100 kVp)', unit:'mm', vals:{ Pb:0.27, Beton:15, Gipsum:100 } },
+  tc99m: { label:'Tc-99m (140 keV)', unit:'mm', vals:{ Pb:0.28, Beton:16, Gipsum:105 } },
+  i131:  { label:'I-131 (364 keV)', unit:'mm', vals:{ Pb:3.0, Beton:44, Gipsum:190 } },
+  co60:  { label:'Co-60 (1,25 MeV)', unit:'mm', vals:{ Pb:12, Beton:213, Gipsum:830 } }
+};
+let currentMat = 'Pb';
+const attScenario = document.getElementById('attScenario');
+const attX = document.getElementById('attX');
+const attXRead = document.getElementById('attXRead');
+const attHVLShow = document.getElementById('attHVLShow');
+const attUnitShow = document.getElementById('attUnitShow');
+const attUnitShow2 = document.getElementById('attUnitShow2');
+const attFrac = document.getElementById('attFrac');
+const attTVLShow = document.getElementById('attTVLShow');
+const attMaterialBtns = document.querySelectorAll('#attMaterialBtns button');
+
+let attChart;
+function initAttChart(){
+  const ctx = document.getElementById('attChart').getContext('2d');
+  attChart = new Chart(ctx, {
+    type:'line',
+    data:{ labels:[], datasets:[
+      { label:'Fraksi diteruskan', data:[], borderColor:'#f2b705', backgroundColor:'rgba(242,183,5,0.08)', fill:true, tension:0.2, pointRadius:0, borderWidth:2 }
+    ]},
+    options:{
+      responsive:true,
+      plugins:{ legend:{display:false} },
+      scales:{
+        x:{ title:{display:true, text:'Tebal perisai', color:'#8b98a3'}, ticks:{color:'#5c6873', maxTicksLimit:8}, grid:{color:'#1e262d'} },
+        y:{ title:{display:true, text:'Fraksi (0–1)', color:'#8b98a3'}, ticks:{color:'#5c6873'}, grid:{color:'#1e262d'}, min:0, max:1 }
+      }
+    }
+  });
+}
+initAttChart();
+
+attMaterialBtns.forEach(btn=>{
+  btn.addEventListener('click', ()=>{
+    attMaterialBtns.forEach(b=>b.classList.remove('active'));
+    btn.classList.add('active');
+    currentMat = btn.dataset.mat;
+    // adjust slider max sensibly per material
+    const scenario = HVL[attScenario.value];
+    const maxSlider = Math.max(5, scenario.vals[currentMat]*6);
+    attX.max = maxSlider.toFixed(1);
+    updateAttenuation();
+  });
+});
+attScenario.addEventListener('change', updateAttenuation);
+attX.addEventListener('input', updateAttenuation);
+
+function updateAttenuation(){
+  const scenario = HVL[attScenario.value];
+  const hvl = scenario.vals[currentMat];
+  const x = parseFloat(attX.value);
+  attXRead.textContent = x.toFixed(1)+' '+scenario.unit;
+  attHVLShow.textContent = hvl.toFixed(2);
+  attUnitShow.textContent = scenario.unit;
+  attUnitShow2.textContent = scenario.unit;
+  const frac = Math.pow(0.5, x/hvl);
+  attFrac.textContent = (frac*100).toFixed(1)+'%';
+  attTVLShow.textContent = (hvl*3.32).toFixed(2);
+
+  const labels=[]; const data=[];
+  const maxX = parseFloat(attX.max);
+  for(let xx=0; xx<=maxX; xx+= maxX/60){
+    labels.push(xx.toFixed(1));
+    data.push(Math.pow(0.5, xx/hvl));
+  }
+  attChart.data.labels = labels;
+  attChart.data.datasets[0].data = data;
+  attChart.update('none');
+
+  // table
+  const tbody = document.getElementById('attTableBody');
+  tbody.innerHTML = '';
+  ['Pb','Beton','Gipsum'].forEach(m=>{
+    const h = scenario.vals[m];
+    tbody.innerHTML += `<tr><td>${m}</td><td>${h.toFixed(2)} ${scenario.unit}</td><td>${(h*2).toFixed(2)} ${scenario.unit}</td><td>${(h*3.32).toFixed(2)} ${scenario.unit}</td></tr>`;
+  });
+
+  if(document.getElementById('tab-atenuasi').classList.contains('active')){
+    currentContextRateUSvH = frac*2000; // illustrative scaling for click feedback
+  }
+}
+updateAttenuation();
+
+/* ================= 04 ALARA CALCULATOR ================= */
+const alaI1 = document.getElementById('alaI1');
+const alaD = document.getElementById('alaD');
+const alaShield = document.getElementById('alaShield');
+const alaT = document.getElementById('alaT');
+const alaFreq = document.getElementById('alaFreq');
+
+function updateAlara(){
+  const I1 = parseFloat(alaI1.value);
+  const d = parseFloat(alaD.value);
+  const shieldMM = parseFloat(alaShield.value);
+  const tMin = parseFloat(alaT.value);
+  const freq = parseFloat(alaFreq.value);
+
+  document.getElementById('alaI1Read').textContent = I1.toFixed(2)+' mSv/jam';
+  document.getElementById('alaDRead').textContent = d.toFixed(1)+' m';
+  document.getElementById('alaShieldRead').textContent = shieldMM.toFixed(1)+' mm';
+  document.getElementById('alaTRead').textContent = tMin+' menit';
+  document.getElementById('alaFreqRead').textContent = freq+' kali/tahun';
+
+  const hvlPb = 0.27; // diagnostic-scale reference for this calculator
+  const rateAfterDistance = I1/(d*d);
+  const shieldFactor = Math.pow(0.5, shieldMM/hvlPb);
+  const rateAfterShield = rateAfterDistance*shieldFactor;
+  const dosePerExposureMSv = rateAfterShield * (tMin/60);
+  const annualMSv = dosePerExposureMSv * freq;
+
+  document.getElementById('alaRateOut').textContent = fmt(rateAfterShield,4);
+  document.getElementById('alaDoseOut').textContent = fmt(dosePerExposureMSv,4);
+  document.getElementById('alaAnnualOut').textContent = fmt(annualMSv,3);
+
+  const pct = Math.min(140, (annualMSv/20)*100);
+  const fill = document.getElementById('alaBarFill');
+  fill.style.width = Math.min(100,pct)+'%';
+  fill.className = 'fill'+(annualMSv>20?' over':'');
+
+  const verdict = document.getElementById('alaVerdict');
+  if(annualMSv>20){
+    verdict.textContent = 'Melebihi NBD pekerja radiasi (20 mSv/tahun) — waktu/jarak/perisai perlu dioptimalkan kembali.';
+    verdict.className='note warn';
+  } else if(annualMSv>1){
+    verdict.textContent = 'Di bawah NBD pekerja radiasi, namun di atas NBD masyarakat umum — wajar untuk pekerja radiasi terpantau, tetap terapkan ALARA.';
+    verdict.className='note warn';
+  } else {
+    verdict.textContent = 'Aman, di bawah NBD masyarakat umum (1 mSv/tahun).';
+    verdict.className='note';
+  }
+
+  if(document.getElementById('tab-alara').classList.contains('active')){
+    currentContextRateUSvH = rateAfterShield*1000;
+  }
+}
+[alaI1,alaD,alaShield,alaT,alaFreq].forEach(el=>el.addEventListener('input', updateAlara));
+updateAlara();
+
+/* ================= 05 RUMAH SAKIT ================= */
+const rsPositions = {
+  pasien:  { label:'Meja Pasien', d:0.4, shieldMM:0, note:'Dekat berkas primer/hambur; tanpa perisai — waktu paparan sangat dibatasi & dikolimasi.' },
+  kendali: { label:'Titik Kendali Operator', d:3.5, shieldMM:2.0, note:'Di balik dinding Pb-eq ~2mm dan jarak lebih jauh — kombinasi jarak + perisai menekan dosis drastis.' },
+  koridor: { label:'Koridor Publik', d:6.0, shieldMM:0.5, note:'Di luar ruang periksa, dilindungi tembok biasa (setara Pb tipis) dan jarak yang jauh dari sumber.' }
+};
+let currentRSPos = 'pasien';
+const rsBaseRate = 3.0; // mSv/h at 1m reference for hospital scatter scenario (illustrative)
+const rsOcc = document.getElementById('rsOcc');
+const rsWork = document.getElementById('rsWork');
+
+document.querySelectorAll('.seg-btns button[data-pos]').forEach(btn=>{
+  btn.addEventListener('click', ()=>{
+    document.querySelectorAll('.seg-btns button[data-pos]').forEach(b=>b.classList.remove('active'));
+    btn.classList.add('active');
+    currentRSPos = btn.dataset.pos;
+    updateHospital();
+  });
+});
+['ptPasien','ptKendali','ptKoridor'].forEach(id=>{
+  document.getElementById(id).addEventListener('click', ()=>{
+    const map = {ptPasien:'pasien', ptKendali:'kendali', ptKoridor:'koridor'};
+    currentRSPos = map[id];
+    document.querySelectorAll('.seg-btns button[data-pos]').forEach(b=>b.classList.toggle('active', b.dataset.pos===currentRSPos));
+    updateHospital();
+  });
+});
+rsOcc.addEventListener('input', updateHospital);
+rsWork.addEventListener('input', updateHospital);
+
+function updateHospital(){
+  const pos = rsPositions[currentRSPos];
+  const hvlPb = 0.27;
+  const rateAfterDist = rsBaseRate/(pos.d*pos.d);
+  const shieldFactor = Math.pow(0.5, pos.shieldMM/hvlPb);
+  const rate = rateAfterDist*shieldFactor; // mSv/h
+
+  document.getElementById('rsPosDetail').innerHTML = `
+    <div class="item"><div class="l">Posisi</div><div class="v" style="font-size:15px;color:var(--text)">${pos.label}</div></div>
+    <div class="item"><div class="l">Jarak dari sumber</div><div class="v">${pos.d.toFixed(1)}</div><div class="u">m</div></div>
+    <div class="item"><div class="l">Perisai Pb-eq</div><div class="v">${pos.shieldMM.toFixed(1)}</div><div class="u">mm</div></div>
+    <div class="item"><div class="l">Laju dosis di posisi ini</div><div class="v amber">${fmt(rate,4)}</div><div class="u">mSv/jam</div></div>
+  `;
+
+  const occ = parseFloat(rsOcc.value);
+  const workMin = parseFloat(rsWork.value);
+  document.getElementById('rsOccRead').textContent = occ.toFixed(2);
+  document.getElementById('rsWorkRead').textContent = workMin+' menit/hari';
+
+  const dailyMSv = rate*(workMin/60)*occ;
+  const annualMSv = dailyMSv*250; // ~250 hari kerja/tahun
+  document.getElementById('rsAnnualOut').textContent = fmt(annualMSv,2);
+
+  // highlight svg point
+  ['ptPasien','ptKendali','ptKoridor'].forEach(id=>document.getElementById(id).setAttribute('fill','#8b98a3'));
+  const activeMap = {pasien:'ptPasien', kendali:'ptKendali', koridor:'ptKoridor'};
+  document.getElementById(activeMap[currentRSPos]).setAttribute('fill', '#f2b705');
+
+  if(document.getElementById('tab-rs').classList.contains('active')){
+    currentContextRateUSvH = rate*1000;
+  }
+}
+updateHospital();
+
+/* ================= 06 MONITORING LINGKUNGAN ================= */
+const stationNames = ['Stasiun 1 — Gerbang Utama','Stasiun 2 — Dekat Fasilitas','Stasiun 3 — Batas Kawasan','Stasiun 4 — Pemukiman Terdekat'];
+const baseline = [0.11, 0.13, 0.10, 0.09];
+let stationRates = [...baseline];
+let alarmActive = [false,false,false,false];
+let leakStation = 1; // index 1 => Stasiun 2
+let leakTimer = 0;
+const ALARM_THRESHOLD = 0.5;
+
+const stationGrid = document.getElementById('stationGrid');
+function renderStations(){
+  stationGrid.innerHTML = '';
+  stationNames.forEach((name,i)=>{
+    const card = document.createElement('div');
+    card.className = 'station-card'+(alarmActive[i]?' alarm':'');
+    card.innerHTML = `
+      <div class="name">${name}</div>
+      <div class="rate">${stationRates[i].toFixed(2)} <span style="font-size:11px;color:var(--muted)">µSv/j</span></div>
+      <div class="status">${alarmActive[i]?'⚠ ALARM — di atas ambang':'✓ Normal'}</div>
+    `;
+    stationGrid.appendChild(card);
+  });
+}
+renderStations();
+
+let envChart;
+const envLabels = [];
+const envSeries = [[],[],[],[]];
+function initEnvChart(){
+  const ctx = document.getElementById('envChart').getContext('2d');
+  envChart = new Chart(ctx, {
+    type:'line',
+    data:{ labels: envLabels, datasets: stationNames.map((n,i)=>({
+      label:n, data:envSeries[i], borderColor:['#4fd1c5','#f2b705','#5ee694','#8b98a3'][i],
+      pointRadius:0, borderWidth:1.6, tension:0.3
+    }))},
+    options:{
+      responsive:true, animation:false,
+      plugins:{ legend:{ labels:{color:'#8b98a3', font:{size:10}} } },
+      scales:{
+        x:{ ticks:{display:false}, grid:{color:'#1e262d'} },
+        y:{ title:{display:true, text:'µSv/jam', color:'#8b98a3'}, ticks:{color:'#5c6873'}, grid:{color:'#1e262d'} }
+      }
+    }
+  });
+}
+initEnvChart();
+
+const eventLog = document.getElementById('eventLog');
+function logEvent(text, isAlarm){
+  const now = new Date();
+  const ts = now.toLocaleTimeString('id-ID');
+  const div = document.createElement('div');
+  div.className = isAlarm?'alarm-line':'';
+  div.textContent = `[${ts}] ${text}`;
+  eventLog.prepend(div);
+  while(eventLog.children.length>25) eventLog.removeChild(eventLog.lastChild);
+}
+logEvent('Sistem monitoring aktif. Semua stasiun pada radiasi latar normal.', false);
+
+let tick = 0;
+setInterval(()=>{
+  tick++;
+  for(let i=0;i<4;i++){
+    let target = baseline[i];
+    if(i===leakStation && leakTimer>0){
+      target = baseline[i] + leakTimer*0.35; // spike proportional to remaining decay
+      leakTimer = Math.max(0, leakTimer-1);
+    }
+    const noise = (Math.random()-0.5)*0.02;
+    stationRates[i] = Math.max(0.02, stationRates[i]*0.6 + (target+noise)*0.4);
+    const wasAlarm = alarmActive[i];
+    alarmActive[i] = stationRates[i] > ALARM_THRESHOLD;
+    if(alarmActive[i] && !wasAlarm) logEvent(`${stationNames[i]} melewati ambang alarm (${stationRates[i].toFixed(2)} µSv/jam).`, true);
+    if(!alarmActive[i] && wasAlarm) logEvent(`${stationNames[i]} kembali normal (${stationRates[i].toFixed(2)} µSv/jam).`, false);
+  }
+  envLabels.push(tick);
+  for(let i=0;i<4;i++) envSeries[i].push(stationRates[i]);
+  if(envLabels.length>40){ envLabels.shift(); envSeries.forEach(s=>s.shift()); }
+  envChart.update('none');
+  renderStations();
+
+  const anyAlarm = alarmActive.some(a=>a);
+  const badge = document.getElementById('alarmStatusBadge');
+  badge.textContent = 'Status: '+(anyAlarm?'ALARM AKTIF':'Normal');
+  badge.className = 'badge'+(anyAlarm?' on':'');
+  badge.style.color = anyAlarm? '#ff5d5d': '';
+  badge.style.borderColor = anyAlarm? '#ff5d5d' : '';
+
+  if(document.getElementById('tab-lingkungan').classList.contains('active')){
+    currentContextRateUSvH = Math.max(...stationRates);
+  }
+}, 1000);
+
+document.getElementById('triggerLeak').addEventListener('click', ()=>{
+  leakTimer = 12; // will decay over ~12 ticks
+  logEvent('Simulasi insiden dipicu secara manual di Stasiun 2 (Dekat Fasilitas).', true);
+});
+
+/* ================= 07 KUIS ================= */
+const quizData = [
+  {
+    q:'Sebuah sumber memancarkan laju dosis 8 mSv/jam pada jarak 1 m. Berapa laju dosis pada jarak 4 m?',
+    opts:['2 mSv/jam','0,5 mSv/jam','4 mSv/jam','8 mSv/jam'],
+    correct:1,
+    explain:'I₂ = I₁×(d₁/d₂)² = 8×(1/4)² = 8×0,0625 = 0,5 mSv/jam. Ingat: hukum kuadrat terbalik, bukan linear.'
+  },
+  {
+    q:'Manakah yang BUKAN termasuk tiga pengendali utama prinsip ALARA?',
+    opts:['Waktu','Jarak','Perisai','Aktivitas sumber'],
+    correct:3,
+    explain:'ALARA dikendalikan lewat waktu, jarak, dan perisai. Mengurangi aktivitas sumber bisa membantu namun bukan bagian dari "tiga pengendali klasik" yang diajarkan dalam proteksi radiasi praktis.'
+  },
+  {
+    q:'Apa arti HVL (Half Value Layer)?',
+    opts:[
+      'Tebal bahan yang menaikkan dosis dua kali lipat',
+      'Tebal bahan yang menurunkan intensitas radiasi menjadi setengahnya',
+      'Setengah dari total tebal dinding proteksi',
+      'Waktu paruh sumber radioaktif'
+    ],
+    correct:1,
+    explain:'HVL adalah tebal material yang diperlukan untuk melemahkan intensitas radiasi menjadi 50% dari nilai awalnya.'
+  },
+  {
+    q:'Nilai Batas Dosis (NBD) untuk pekerja radiasi menurut rekomendasi ICRP adalah...',
+    opts:['1 mSv/tahun','20 mSv/tahun (rerata 5 tahun)','100 mSv/tahun','5 mSv/tahun'],
+    correct:1,
+    explain:'NBD pekerja radiasi = 20 mSv/tahun (dirata-ratakan dalam periode 5 tahun, dengan batas tidak lebih dari 50 mSv pada tahun tunggal). NBD masyarakat umum = 1 mSv/tahun.'
+  },
+  {
+    q:'Di ruang radiologi rumah sakit, mengapa operator sinar-X berdiri di balik dinding berlapis Pb saat eksposur berlangsung?',
+    opts:[
+      'Untuk menghindari suara bising alat',
+      'Menggabungkan prinsip jarak dan perisai agar dosis hambur yang diterima seminimal mungkin',
+      'Karena diwajibkan estetika ruangan',
+      'Agar dapat mengoperasikan alat lebih cepat'
+    ],
+    correct:1,
+    explain:'Dinding Pb-eq menambah jarak sekaligus atenuasi radiasi hambur, dua dari tiga pengendali ALARA sekaligus.'
+  },
+  {
+    q:'Fungsi utama jaringan stasiun monitoring radiasi lingkungan di sekitar fasilitas nuklir/kedokteran nuklir adalah...',
+    opts:[
+      'Menggantikan dosimeter personal pekerja',
+      'Memberi deteksi dini terhadap kebocoran/kontaminasi sebelum dosis terakumulasi berarti',
+      'Mengukur radiasi latar semata untuk statistik nasional',
+      'Menentukan aktivitas sumber radioaktif secara presisi'
+    ],
+    correct:1,
+    explain:'Monitoring lingkungan kontinu berfungsi sebagai sistem peringatan dini (early warning) terhadap anomali radiasi, melindungi pekerja dan masyarakat sekitar, bukan pengganti dosimeter personal.'
+  }
+];
+let quizScore = 0;
+let quizAnswered = 0;
+
+function renderQuiz(){
+  const container = document.getElementById('quizContainer');
+  container.innerHTML = '';
+  quizScore = 0; quizAnswered = 0;
+  document.getElementById('quizScoreBox').style.display = 'none';
+  quizData.forEach((item, qi)=>{
+    const block = document.createElement('div');
+    block.className = 'q-block';
+    block.innerHTML = `<div class="qtext">${qi+1}. ${item.q}</div>` +
+      item.opts.map((o,oi)=>`<button class="opt" data-q="${qi}" data-o="${oi}">${o}</button>`).join('') +
+      `<div class="explain" id="explain-${qi}">${item.explain}</div>`;
+    container.appendChild(block);
+  });
+  container.querySelectorAll('.opt').forEach(btn=>{
+    btn.addEventListener('click', ()=>{
+      const qi = parseInt(btn.dataset.q);
+      const oi = parseInt(btn.dataset.o);
+      const block = btn.parentElement;
+      if(block.dataset.done) return;
+      block.dataset.done = '1';
+      block.querySelectorAll('.opt').forEach(o=>o.classList.add('disabled'));
+      if(oi===quizData[qi].correct){
+        btn.classList.add('correct'); quizScore++;
+      } else {
+        btn.classList.add('wrong');
+        block.querySelectorAll('.opt')[quizData[qi].correct].classList.add('correct');
+      }
+      document.getElementById('explain-'+qi).classList.add('show');
+      quizAnswered++;
+      currentContextRateUSvH = oi===quizData[qi].correct ? 0.05 : 3.0;
+      if(quizAnswered===quizData.length){
+        document.getElementById('quizScoreVal').textContent = quizScore+' / '+quizData.length;
+        document.getElementById('quizScoreBox').style.display = 'block';
+      }
+    });
+  });
+}
+renderQuiz();
+document.getElementById('quizRetry').addEventListener('click', renderQuiz);
+
+</script>
+</body>
+</html>
